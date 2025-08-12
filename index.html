@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Braille Clock Game</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+            user-select: none;
+            background-color: #000;
+            color: #fff;
+            overscroll-behavior: none;
+        }
+
+        .dot {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            background-color: #333;
+            border: 2px solid #ccc;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        @media (max-width: 768px) {
+            .dot {
+                width: 20px;
+                height: 20px;
+            }
+        }
+
+        .dot.active {
+            background-color: white;
+        }
+        
+        .braille-card-group {
+            display: flex;
+            flex-direction: row;
+            gap: 4px;
+            position: relative;
+            opacity: 0;
+            transition: opacity 0.3s, transform 0.3s ease-in-out;
+            cursor: grab;
+            z-index: 10;
+        }
+        
+        /* Clase clave para arrastrar por toda la pantalla */
+        .braille-card-group.dragging {
+            position: fixed;
+            z-index: 100;
+            transition: none; /* Deshabilita la transición mientras se arrastra */
+        }
+
+        .braille-card-group.placed {
+            cursor: default; /* Cambia el cursor cuando ya no se puede arrastrar */
+        }
+        
+        .braille-card {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 40px;
+            height: 50px;
+            background-color: #222;
+            border: 2px solid white;
+            border-radius: 8px;
+        }
+
+        @media (max-width: 768px) {
+            .braille-card {
+                width: 30px;
+                height: 40px;
+            }
+        }
+        
+        .braille-card .braille-char {
+            position: relative;
+            width: 24px;
+            height: 36px;
+        }
+
+        .braille-card .braille-char .dot {
+            width: 10px;
+            height: 10px;
+            position: absolute;
+            background-color: #333;
+        }
+
+        .braille-card .braille-char .dot.active {
+            background-color: white;
+        }
+
+        .drop-zone {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 50px;
+            height: 40px; /* Zonas horizontales */
+            border: 2px dashed #666;
+            border-radius: 8px;
+            position: absolute; /* Posición absoluta para el diseño circular */
+            top: 50%;
+            left: 50%;
+            transform-origin: 0 0; 
+            transform: translate(-50%, -50%) rotate(0deg) translateY(-170px) rotate(0deg);
+            z-index: 2; /* Z-index para asegurar que las zonas de arrastre estén por encima del reloj */
+            transition: transform 0.3s ease, border-color 0.3s ease;
+        }
+
+        .drop-zone.filled {
+            border: 2px solid transparent; /* Oculta el borde cuando está llena */
+        }
+
+        .drop-zone .braille-card-group {
+            position: relative;
+            transform: none !important; /* Asegura que la tarjeta no se transforme dentro de la zona */
+            left: 0;
+            top: 0;
+        }
+
+        /* Ajustes responsivos para las zonas de arrastre */
+        @media (max-width: 768px) {
+            .drop-zone {
+                width: 40px;
+                height: 30px;
+                font-size: 0.75rem;
+            }
+        }
+
+        /* Rotaciones específicas y ajustes de posición para cada zona */
+        /* Desktop */
+        .drop-zone[data-hour="12"] { transform: translate(-50%, -50%) rotate(0deg) translateY(-220px); }
+        .drop-zone[data-hour="1"] { transform: translate(-50%, -50%) rotate(30deg) translateY(-210px) rotate(-30deg); }
+        .drop-zone[data-hour="2"] { transform: translate(-50%, -50%) rotate(60deg) translateY(-210px) rotate(-60deg); }
+        .drop-zone[data-hour="3"] { transform: translate(-50%, -50%) rotate(90deg) translateY(-210px) rotate(-90deg); }
+        .drop-zone[data-hour="4"] { transform: translate(-50%, -50%) rotate(120deg) translateY(-210px) rotate(-120deg); }
+        .drop-zone[data-hour="5"] { transform: translate(-50%, -50%) rotate(150deg) translateY(-210px) rotate(-150deg); }
+        .drop-zone[data-hour="6"] { transform: translate(-50%, -50%) rotate(180deg) translateY(-220px) rotate(-180deg); }
+        .drop-zone[data-hour="7"] { transform: translate(-50%, -50%) rotate(210deg) translateY(-210px) rotate(-210deg); }
+        .drop-zone[data-hour="8"] { transform: translate(-50%, -50%) rotate(240deg) translateY(-210px) rotate(-240deg); }
+        .drop-zone[data-hour="9"] { transform: translate(-50%, -50%) rotate(270deg) translateY(-210px) rotate(-270deg); }
+        .drop-zone[data-hour="10"] { transform: translate(-50%, -50%) rotate(300deg) translateY(-210px) rotate(-300deg); }
+        .drop-zone[data-hour="11"] { transform: translate(-50%, -50%) rotate(330deg) translateY(-210px) rotate(-330deg); }
+
+        /* Mobile */
+        @media (max-width: 768px) {
+            .drop-zone[data-hour="12"] { transform: translate(-50%, -50%) rotate(0deg) translateY(-170px); }
+            .drop-zone[data-hour="1"] { transform: translate(-50%, -50%) rotate(30deg) translateY(-160px) rotate(-30deg); }
+            .drop-zone[data-hour="2"] { transform: translate(-50%, -50%) rotate(60deg) translateY(-160px) rotate(-60deg); }
+            .drop-zone[data-hour="3"] { transform: translate(-50%, -50%) rotate(90deg) translateY(-160px) rotate(-90deg); }
+            .drop-zone[data-hour="4"] { transform: translate(-50%, -50%) rotate(120deg) translateY(-160px) rotate(-120deg); }
+            .drop-zone[data-hour="5"] { transform: translate(-50%, -50%) rotate(150deg) translateY(-160px) rotate(-150deg); }
+            .drop-zone[data-hour="6"] { transform: translate(-50%, -50%) rotate(180deg) translateY(-170px) rotate(-180deg); }
+            .drop-zone[data-hour="7"] { transform: translate(-50%, -50%) rotate(210deg) translateY(-160px) rotate(-210deg); }
+            .drop-zone[data-hour="8"] { transform: translate(-50%, -50%) rotate(240deg) translateY(-160px) rotate(-240deg); }
+            .drop-zone[data-hour="9"] { transform: translate(-50%, -50%) rotate(270deg) translateY(-160px) rotate(-270deg); }
+            .drop-zone[data-hour="10"] { transform: translate(-50%, -50%) rotate(300deg) translateY(-160px) rotate(-300deg); }
+            .drop-zone[data-hour="11"] { transform: translate(-50%, -50%) rotate(330deg) translateY(-160px) rotate(-330deg); }
+        }
+
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .modal {
+            background-color: #222;
+            color: white;
+            padding: 24px;
+            border-radius: 12px;
+            border: 2px solid white;
+            text-align: center;
+            max-width: 300px;
+            box-shadow: 0 4px 12px rgba(255, 255, 255, 0.2);
+        }
+
+        .clock-container {
+            position: relative;
+            width: 320px;
+            height: 320px;
+            display: flex; 
+            justify-content: center;
+            align-items: center;
+        }
+        
+        @media (max-width: 768px) {
+            .clock-container {
+                width: 220px;
+                height: 220px;
+            }
+        }
+        
+        .braille-drop-zone-wrapper {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 100%;
+            height: 100%;
+            transform: translate(-50%, -50%);
+        }
+
+        .clock-face {
+            position: absolute;
+            width: 80%;
+            height: 80%;
+            border: 4px solid #fff;
+            border-radius: 50%;
+            background-color: #1a1a1a;
+            z-index: 1; /* Z-index más bajo que las zonas de arrastre */
+        }
+        
+        .hand {
+            background-color: #fff;
+            position: absolute;
+            bottom: 50%;
+            left: 50%;
+            transform-origin: bottom;
+            border-radius: 4-px;
+            transform: translateX(-50%) rotate(0deg); /* Rotación inicial */
+            z-index: 5;
+        }
+        
+        .hour-hand {
+            width: 6px;
+            height: 50px;
+            background-color: #888;
+        }
+        
+        .minute-hand {
+            width: 4px;
+            height: 70px;
+        }
+        
+        .center-dot {
+            width: 12px;
+            height: 12px;
+            background-color: #fff;
+            border-radius: 50%;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 20;
+        }
+    </style>
+</head>
+<body class="bg-black text-white p-4 lg:p-8 flex flex-col items-center justify-center min-h-screen">
+
+    <!-- Main Game Container -->
+    <div class="flex flex-col lg:flex-row items-center justify-center gap-6 w-full max-w-7xl">
+
+        <!-- Interactive Braille Section -->
+        <div class="flex flex-col items-center bg-[#111] p-4 rounded-xl border-2 border-[#333] shadow-lg w-full lg:w-1/2">
+            <h2 class="text-xl font-bold mb-4">Generador de Braille</h2>
+            
+            <!-- Generators laid out horizontally using flexbox -->
+            <div class="flex flex-row flex-wrap justify-center gap-4 mb-4">
+                <!-- Braille Generator for Numeral Sign # -->
+                <div class="flex flex-col items-center">
+                    <h3 class="text-lg font-semibold mb-2">Signo Numeral (#)</h3>
+                    <div id="braille-numeral-generator" class="grid grid-cols-2 gap-2 bg-[#222] p-4 rounded-lg border-2 border-[#444]">
+                        <div class="dot" data-dot="1"></div>
+                        <div class="dot" data-dot="4"></div>
+                        <div class="dot" data-dot="2"></div>
+                        <div class="dot" data-dot="5"></div>
+                        <div class="dot" data-dot="3"></div>
+                        <div class="dot" data-dot="6"></div>
+                    </div>
+                </div>
+
+                <!-- Braille Generator for First Digit -->
+                <div class="flex flex-col items-center">
+                    <h3 class="text-lg font-semibold mb-2">Primer Dígito</h3>
+                    <div id="braille-first-digit-generator" class="grid grid-cols-2 gap-2 bg-[#222] p-4 rounded-lg border-2 border-[#444]">
+                        <div class="dot" data-dot="1"></div>
+                        <div class="dot" data-dot="4"></div>
+                        <div class="dot" data-dot="2"></div>
+                        <div class="dot" data-dot="5"></div>
+                        <div class="dot" data-dot="3"></div>
+                        <div class="dot" data-dot="6"></div>
+                    </div>
+                </div>
+
+                <!-- Braille Generator for Second Digit -->
+                <div class="flex flex-col items-center">
+                    <h3 class="text-lg font-semibold mb-2">Segundo Dígito</h3>
+                    <div id="braille-second-digit-generator" class="grid grid-cols-2 gap-2 bg-[#222] p-4 rounded-lg border-2 border-[#444]">
+                        <div class="dot" data-dot="1"></div>
+                        <div class="dot" data-dot="4"></div>
+                        <div class="dot" data-dot="2"></div>
+                        <div class="dot" data-dot="5"></div>
+                        <div class="dot" data-dot="3"></div>
+                        <div class="dot" data-dot="6"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Display Area for Created Braille -->
+            <div class="flex flex-col items-center gap-2 w-full">
+                <button id="create-card-btn" class="bg-blue-600 text-white font-bold py-3 px-6 rounded-lg shadow-lg hover:bg-blue-700 transition duration-300 transform hover:scale-105 active:scale-95 disabled:bg-gray-700 disabled:cursor-not-allowed">
+                    Crear Tarjeta
+                </button>
+                <div id="braille-display" class="flex flex-row gap-4 relative w-full h-16 justify-center mt-2">
+                    <!-- Cards for # and number will be displayed here -->
+                </div>
+            </div>
+        </div>
+        
+        <!-- Clock Section -->
+        <div class="flex flex-col items-center justify-center p-4 w-full lg:w-1/2">
+            <!-- Increased margin-bottom to move the title up -->
+            <h1 class="text-2xl font-bold mb-24 text-center">Arrastra los números a su lugar en el reloj</h1>
+            <!-- Container for the clock face and drop zones using CSS Grid -->
+            <div id="clock-wrapper" class="relative">
+                <div id="clock-container" class="clock-container">
+                    <!-- Clock Face -->
+                    <div class="clock-face">
+                        <!-- Cardinal numbers added here -->
+                        <div class="absolute top-[10%] left-1/2 -translate-x-1/2 text-xl font-bold">12</div>
+                        <div class="absolute top-1/2 right-[10%] -translate-y-1/2 text-xl font-bold">3</div>
+                        <div class="absolute bottom-[10%] left-1/2 -translate-x-1/2 text-xl font-bold">6</div>
+                        <div class="absolute top-1/2 left-[10%] -translate-y-1/2 text-xl font-bold">9</div>
+                    </div>
+                    
+                    <!-- Braille drop zones wrapper to create the circular layout -->
+                    <div class="braille-drop-zone-wrapper">
+                        <!-- Drop zones will be placed here by JS and positioned by CSS Grid -->
+                        <div class="drop-zone" data-hour="12"></div>
+                        <div class="drop-zone" data-hour="1"></div>
+                        <div class="drop-zone" data-hour="2"></div>
+                        <div class="drop-zone" data-hour="3"></div>
+                        <div class="drop-zone" data-hour="4"></div>
+                        <div class="drop-zone" data-hour="5"></div>
+                        <div class="drop-zone" data-hour="6"></div>
+                        <div class="drop-zone" data-hour="7"></div>
+                        <div class="drop-zone" data-hour="8"></div>
+                        <div class="drop-zone" data-hour="9"></div>
+                        <div class="drop-zone" data-hour="10"></div>
+                        <div class="drop-zone" data-hour="11"></div>
+                    </div>
+
+                    <!-- Clock Hands -->
+                    <div class="hour-hand hand"></div>
+                    <div class="minute-hand hand"></div>
+                    <div class="center-dot"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Modal for feedback -->
+    <div id="modal-container" class="hidden">
+        <div class="modal-overlay">
+            <div class="modal">
+                <p id="modal-message" class="mb-4 text-lg"></p>
+                <button id="modal-close-btn" class="bg-blue-600 text-white font-bold py-2 px-4 rounded-lg hover:bg-blue-700 transition">Cerrar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const numeralDotElements = document.querySelectorAll('#braille-numeral-generator .dot');
+            const firstDigitDotElements = document.querySelectorAll('#braille-first-digit-generator .dot');
+            const secondDigitDotElements = document.querySelectorAll('#braille-second-digit-generator .dot');
+            const brailleDisplay = document.getElementById('braille-display');
+            const createCardBtn = document.getElementById('create-card-btn');
+            const dropZones = document.querySelectorAll('.drop-zone');
+            const modalContainer = document.getElementById('modal-container');
+            const modalMessage = document.getElementById('modal-message');
+            const modalCloseBtn = document.getElementById('modal-close-btn');
+            const clockContainer = document.getElementById('clock-container');
+            const body = document.body;
+
+            let activeNumeralDots = [];
+            let activeFirstDigitDots = [];
+            let activeSecondDigitDots = [];
+            let currentDragCard = null;
+            let initialParent = null;
+            let initialLeft, initialTop;
+            const cardListeners = new Map();
+
+            const brailleMap = {
+                '#': [false, false, true, true, true, true],
+                '1': [true, false, false, false, false, false],
+                '2': [true, true, false, false, false, false],
+                '3': [true, false, false, true, false, false],
+                '4': [true, false, false, true, true, false],
+                '5': [true, false, false, false, true, false],
+                '6': [true, true, false, true, false, false],
+                '7': [true, true, false, true, true, false],
+                '8': [true, true, false, false, true, false],
+                '9': [false, true, false, true, false, false],
+                '0': [false, true, false, true, true, false],
+            };
+
+            function generateBrailleKeyMap(map) {
+                const keyMap = {};
+                for (const char in map) {
+                    const activePoints = map[char].map((isActive, index) => isActive ? (index + 1).toString() : null).filter(Boolean);
+                    const key = activePoints.join('');
+                    keyMap[key] = char;
+                }
+                return keyMap;
+            }
+
+            const brailleKeyMap = generateBrailleKeyMap(brailleMap);
+
+            const hourBrailleMap = {
+                1: ['#', '1'],
+                2: ['#', '2'],
+                3: ['#', '3'],
+                4: ['#', '4'],
+                5: ['#', '5'],
+                6: ['#', '6'],
+                7: ['#', '7'],
+                8: ['#', '8'],
+                9: ['#', '9'],
+                10: ['#', '1', '0'],
+                11: ['#', '1', '1'],
+                12: ['#', '1', '2'],
+            };
+
+            function showModal(message) {
+                modalMessage.textContent = message;
+                modalContainer.classList.remove('hidden');
+            }
+
+            function hideModal() {
+                modalContainer.classList.add('hidden');
+            }
+
+            modalCloseBtn.addEventListener('click', hideModal);
+
+            function getBrailleCharacter(dots) {
+                const key = dots.sort().join('');
+                return brailleKeyMap[key] || null;
+            }
+
+            function renderBrailleCard(char, parentElement) {
+                const brailleCard = document.createElement('div');
+                brailleCard.classList.add('braille-card');
+                brailleCard.dataset.char = char;
+
+                const brailleCharDiv = document.createElement('div');
+                brailleCharDiv.classList.add('braille-char');
+                
+                const dotPattern = brailleMap[char];
+
+                if (!dotPattern) {
+                    brailleCharDiv.textContent = char;
+                } else {
+                    const dotPositions = [
+                        { top: '0px', left: '0px' },
+                        { top: '12px', left: '0px' },
+                        { top: '24px', left: '0px' },
+                        { top: '0px', left: '12px' },
+                        { top: '12px', left: '12px' },
+                        { top: '24px', left: '12px' }
+                    ];
+
+                    for (let i = 0; i < 6; i++) {
+                        const dot = document.createElement('div');
+                        dot.classList.add('dot');
+                        dot.style.position = 'absolute';
+                        dot.style.top = dotPositions[i].top;
+                        dot.style.left = dotPositions[i].left;
+                        
+                        if (dotPattern[i]) {
+                            dot.classList.add('active');
+                        }
+                        brailleCharDiv.appendChild(dot);
+                    }
+                }
+                
+                brailleCard.appendChild(brailleCharDiv);
+                parentElement.appendChild(brailleCard);
+                return brailleCard;
+            }
+
+            numeralDotElements.forEach(dot => {
+                dot.addEventListener('click', () => {
+                    const dotNumber = dot.dataset.dot;
+                    if (dot.classList.contains('active')) {
+                        dot.classList.remove('active');
+                        activeNumeralDots = activeNumeralDots.filter(d => d !== dotNumber);
+                    } else {
+                        dot.classList.add('active');
+                        activeNumeralDots.push(dotNumber);
+                    }
+                });
+            });
+
+            firstDigitDotElements.forEach(dot => {
+                dot.addEventListener('click', () => {
+                    const dotNumber = dot.dataset.dot;
+                    if (dot.classList.contains('active')) {
+                        dot.classList.remove('active');
+                        activeFirstDigitDots = activeFirstDigitDots.filter(d => d !== dotNumber);
+                    } else {
+                        dot.classList.add('active');
+                        activeFirstDigitDots.push(dotNumber);
+                    }
+                });
+            });
+
+            secondDigitDotElements.forEach(dot => {
+                dot.addEventListener('click', () => {
+                    const dotNumber = dot.dataset.dot;
+                    if (dot.classList.contains('active')) {
+                        dot.classList.remove('active');
+                        activeSecondDigitDots = activeSecondDigitDots.filter(d => d !== dotNumber);
+                    } else {
+                        dot.classList.add('active');
+                        activeSecondDigitDots.push(dotNumber);
+                    }
+                });
+            });
+
+            createCardBtn.addEventListener('click', () => {
+                const numeralChar = getBrailleCharacter(activeNumeralDots);
+                const firstDigitChar = getBrailleCharacter(activeFirstDigitDots);
+                const secondDigitChar = getBrailleCharacter(activeSecondDigitDots);
+                
+                let cardChars = [];
+
+                if (numeralChar !== '#') {
+                    showModal('Por favor, activa los puntos del signo numeral (#) correctamente.');
+                    return;
+                }
+
+                if (!firstDigitChar && !secondDigitChar) {
+                    showModal('Por favor, activa los puntos de al menos un dígito.');
+                    return;
+                }
+
+                cardChars.push(numeralChar);
+                if (firstDigitChar) {
+                    cardChars.push(firstDigitChar);
+                }
+                if (secondDigitChar) {
+                    cardChars.push(secondDigitChar);
+                }
+                
+                const cardGroup = document.createElement('div');
+                cardGroup.classList.add('braille-card-group');
+                cardGroup.dataset.char = JSON.stringify(cardChars);
+                
+                cardChars.forEach(char => {
+                    renderBrailleCard(char, cardGroup);
+                });
+
+                brailleDisplay.appendChild(cardGroup);
+                
+                addDragAndDrop(cardGroup);
+
+                setTimeout(() => {
+                    cardGroup.style.opacity = '1';
+                }, 10);
+
+                numeralDotElements.forEach(d => d.classList.remove('active'));
+                activeNumeralDots = [];
+                firstDigitDotElements.forEach(d => d.classList.remove('active'));
+                activeFirstDigitDots = [];
+                secondDigitDotElements.forEach(d => d.classList.remove('active'));
+                activeSecondDigitDots = [];
+            });
+
+            function addDragAndDrop(card) {
+                let isDragging = false;
+                let xOffset = 0, yOffset = 0;
+                let initialParent = null;
+                let initialLeft, initialTop;
+
+                const startDrag = (e) => {
+                    e.preventDefault(); 
+                    if (isDragging) return;
+                    isDragging = true;
+                    currentDragCard = card;
+                    initialParent = card.parentNode;
+                    
+                    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+                    
+                    const rect = card.getBoundingClientRect();
+                    xOffset = clientX - rect.left;
+                    yOffset = clientY - rect.top;
+
+                    initialLeft = rect.left;
+                    initialTop = rect.top;
+                    
+                    card.style.position = 'fixed';
+                    card.style.left = `${initialLeft}px`;
+                    card.style.top = `${initialTop}px`;
+                    body.appendChild(card);
+                    card.classList.add('dragging');
+                };
+
+                const moveDrag = (e) => {
+                    if (!isDragging || currentDragCard !== card) return;
+                    e.preventDefault(); 
+
+                    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+                    const newX = clientX - xOffset;
+                    const newY = clientY - yOffset;
+                    
+                    setTranslate(newX, newY, card);
+                };
+
+                const endDrag = (e) => {
+                    if (!isDragging || currentDragCard !== card) return;
+
+                    isDragging = false;
+                    currentDragCard = null;
+                    
+                    const clientX = e.changedTouches ? e.changedTouches[0].clientX : e.clientX;
+                    const clientY = e.changedTouches ? e.changedTouches[0].clientY : e.clientY;
+                    
+                    const dropZone = findDropZone(clientX, clientY);
+                    
+                    if (dropZone) {
+                        const isCorrect = validateDrop(card, dropZone);
+                        if (isCorrect) {
+                            placeCardInZone(card, dropZone);
+                        } else {
+                            showModal('Incorrecto. Inténtalo de nuevo.');
+                            resetCardPosition(card, initialParent);
+                        }
+                    } else {
+                        const clockRect = clockContainer.getBoundingClientRect();
+                        
+                        const droppedInsideClockContainer = (
+                            clientX >= clockRect.left &&
+                            clientX <= clockRect.right &&
+                            clientY >= clockRect.top &&
+                            clientY <= clockRect.bottom
+                        );
+                        
+                        if (droppedInsideClockContainer) {
+                            placeCardAsFloating(card, clientX, clientY);
+                        } else {
+                            resetCardPosition(card, initialParent);
+                        }
+                    }
+                    
+                    card.classList.remove('dragging');
+                };
+                
+                function setTranslate(xPos, yPos, el) {
+                    el.style.left = `${xPos}px`;
+                    el.style.top = `${yPos}px`;
+                }
+
+                function placeCardAsFloating(card, clientX, clientY) {
+                    const clockRect = clockContainer.getBoundingClientRect();
+                    const relativeX = clientX - clockRect.left - (card.offsetWidth / 2);
+                    const relativeY = clientY - clockRect.top - (card.offsetHeight / 2);
+                    
+                    if (card.parentNode !== clockContainer) {
+                         clockContainer.appendChild(card);
+                    }
+                    
+                    card.style.position = 'absolute';
+                    card.style.left = `${relativeX}px`;
+                    card.style.top = `${relativeY}px`;
+                    card.style.transform = 'none';
+                    card.style.zIndex = '3';
+                }
+
+                // Store listeners to be able to remove them later
+                const listeners = {
+                    start: startDrag,
+                    move: moveDrag,
+                    end: endDrag
+                };
+                cardListeners.set(card, listeners);
+
+                card.addEventListener('pointerdown', startDrag, { passive: false });
+                document.addEventListener('pointermove', moveDrag, { passive: false });
+                document.addEventListener('pointerup', endDrag);
+
+                card.addEventListener('mousedown', startDrag, { passive: false });
+                document.addEventListener('mousemove', moveDrag, { passive: false });
+                document.addEventListener('mouseup', endDrag);
+
+                card.addEventListener('touchstart', startDrag, { passive: false });
+                document.addEventListener('touchmove', moveDrag, { passive: false });
+                document.addEventListener('touchend', endDrag);
+            }
+            
+            function resetCardPosition(card, initialParent) {
+                if (card.parentNode !== initialParent) {
+                    card.parentNode.removeChild(card);
+                    initialParent.appendChild(card);
+                }
+
+                card.style.position = 'relative';
+                card.style.top = 'initial';
+                card.style.left = 'initial';
+                card.style.transform = 'none';
+            }
+
+            function findDropZone(x, y) {
+                for (const dropZone of dropZones) {
+                    const rect = dropZone.getBoundingClientRect();
+                    if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) {
+                        if (dropZone.classList.contains('filled')) {
+                            showModal('Ya hay una tarjeta en este lugar. Por favor, elige un lugar vacío.');
+                            return null;
+                        }
+                        return dropZone;
+                    }
+                }
+                return null;
+            }
+
+            function validateDrop(card, dropZone) {
+                const hour = parseInt(dropZone.dataset.hour);
+                const requiredBraille = hourBrailleMap[hour];
+                
+                const cardChars = JSON.parse(card.dataset.char);
+                const isCorrect = JSON.stringify(requiredBraille) === JSON.stringify(cardChars);
+
+                return isCorrect;
+            }
+
+            function placeCardInZone(card, dropZone) {
+                const hour = parseInt(dropZone.dataset.hour);
+                
+                // Mover la tarjeta al drop zone
+                dropZone.appendChild(card);
+                
+                // Asegurar que la tarjeta está en la posición correcta y se detiene
+                card.style.position = 'relative';
+                card.style.left = 'initial';
+                card.style.top = 'initial';
+                card.style.transform = 'none';
+                
+                // Marcar el drop zone como lleno
+                dropZone.classList.add('filled');
+                card.classList.add('placed'); // Clase para cambiar el cursor
+                
+                showModal(`¡Correcto! Has colocado la hora ${hour} en su lugar.`);
+
+                // Eliminar los listeners de arrastre para que ya no se pueda mover
+                const listeners = cardListeners.get(card);
+                if (listeners) {
+                    card.removeEventListener('pointerdown', listeners.start);
+                    document.removeEventListener('pointermove', listeners.move);
+                    document.removeEventListener('pointerup', listeners.end);
+                    card.removeEventListener('mousedown', listeners.start);
+                    document.removeEventListener('mousemove', listeners.move);
+                    document.removeEventListener('mouseup', listeners.end);
+                    card.removeEventListener('touchstart', listeners.start);
+                    document.removeEventListener('touchmove', listeners.move);
+                    document.removeEventListener('touchend', listeners.end);
+                    cardListeners.delete(card);
+                }
+            }
+
+            function updateClockHands() {
+                const now = new Date();
+                const hours = now.getHours();
+                const minutes = now.getMinutes();
+                
+                const hourHand = document.querySelector('.hour-hand');
+                const minuteHand = document.querySelector('.minute-hand');
+
+                if (hourHand && minuteHand) {
+                    const hourDeg = (hours % 12) * 30 + (minutes * 0.5); 
+                    const minuteDeg = minutes * 6; 
+
+                    hourHand.style.transform = `translateX(-50%) rotate(${hourDeg}deg)`;
+                    minuteHand.style.transform = `translateX(-50%) rotate(${minuteDeg}deg)`;
+                }
+            }
+            
+            setInterval(updateClockHands, 1000); 
+        });
+    </script>
+</body>
+</html>
